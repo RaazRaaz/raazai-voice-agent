@@ -1,26 +1,73 @@
 
-name: Deploy RaazAI to LiveKit Cloud
+name: RaazAI - LiveKit Cloud Deployment
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
+    inputs:
+      operation:
+        description: "Choose deployment operation"
+        required: true
+        type: choice
+        options:
+          - create
+          - deploy
+        default: create
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+concurrency:
+  group: raazai-livekit-production
+  cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy RaazAI Agent
+  create-agent:
+    name: Create RaazAI Cloud Agent
+    if: ${{ inputs.operation == 'create' }}
     runs-on: ubuntu-latest
 
-    concurrency:
-      group: raazai-production
-      cancel-in-progress: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create LiveKit Cloud Agent
+        uses: livekit/deploy-action@v2.12.2
+        env:
+          LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
+          SECRET_LIST: ${{ secrets.SECRET_LIST }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          OPERATION: create
+          WORKING_DIRECTORY: .
+
+      - name: Create Pull Request for LiveKit config
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          add-paths: livekit.toml
+          branch: cloud-agent-${{ github.run_id }}
+          title: "Add generated LiveKit agent configuration"
+          commit-message: "Add generated LiveKit agent configuration"
+          body: "Adds the livekit.toml generated during Cloud Agent creation."
+          base: main
+          delete-branch: true
+
+  deploy-agent:
+    name: Deploy RaazAI Agent
+    if: ${{ inputs.operation == 'deploy' }}
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Deploy to LiveKit Cloud
+      - name: Deploy LiveKit Cloud Agent
         uses: livekit/deploy-action@v2.12.2
         env:
           LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
