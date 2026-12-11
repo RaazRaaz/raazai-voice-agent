@@ -11,6 +11,7 @@ from livekit.agents import (
     JobContext,
     WorkerOptions,
     cli,
+    llm,
     room_io,
 )
 from livekit.plugins import ai_coustics, deepgram, elevenlabs, openai
@@ -20,26 +21,38 @@ logger = logging.getLogger("agent-Raaz")
 load_dotenv(Path(__file__).with_name(".env"), override=True)
 
 
-def build_llm() -> openai.LLM:
-    """OpenRouter or NVIDIA NIM, both OpenAI-compatible; chosen by LLM_PROVIDER."""
+def build_llm() -> llm.FallbackAdapter:
+    """OpenRouter and NVIDIA NIM, both OpenAI-compatible.
+
+    LLM_PROVIDER picks the primary. The other provider is used automatically
+    if the primary fails (for example, a rejected API key).
+    """
     # Default read timeout (5s) is shorter than typical first-token latency for routed models.
     timeout = httpx.Timeout(connect=15.0, read=30.0, write=10.0, pool=5.0)
     # Voice replies are short; capping output keeps requests within small credit balances.
     max_tokens = 400
-    if os.getenv("LLM_PROVIDER", "openrouter").lower() == "nvidia":
-        return openai.LLM(
+    providers = {
+        "openrouter": lambda: openai.LLM(
+            model=os.environ["OPENROUTER_MODEL"],
+            base_url=os.environ["OPENROUTER_BASE_URL"],
+            api_key=os.environ["OPENROUTER_API_KEY"],
+            timeout=timeout,
+            max_completion_tokens=max_tokens,
+        ),
+        "nvidia": lambda: openai.LLM(
             model=os.environ["NVIDIA_MODEL"],
             base_url=os.environ["NVIDIA_BASE_URL"],
             api_key=os.environ["NVIDIA_API_KEY"],
             timeout=timeout,
             max_completion_tokens=max_tokens,
-        )
-    return openai.LLM(
-        model=os.environ["LLM_MODEL"],
-        base_url=os.environ["LLM_BASE_URL"],
-        api_key=os.environ["LLM_API_KEY"],
-        timeout=timeout,
-        max_completion_tokens=max_tokens,
+        ),
+    }
+    primary = os.getenv("LLM_PROVIDER", "openrouter").lower()
+    order = [primary] + [name for name in providers if name != primary]
+    return llm.FallbackAdapter(
+        [providers[name]() for name in order if os.getenv(f"{name.upper()}_API_KEY")],
+        attempt_timeout=30.0,
+        sticky=True,
     )
 
 
