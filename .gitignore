@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+.env.local
+.venv/
+__pycache__/
+.DS_Store
+.vscode/
+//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

@@ -1,0 +1,19 @@
+# LiveKit Agents framework (AgentServer, AgentSession)
+livekit-agents>=1.0.0
+
+# Pipeline plugins: Deepgram STT, ElevenLabs TTS, OpenAI-compatible LLM (OpenRouter/NVIDIA)
+livekit-plugins-deepgram>=1.9.2
+livekit-plugins-elevenlabs>=1.9.2
+livekit-plugins-openai>=1.9.2
+httpx2>=2.18.1
+
+# Noise cancellation plugin
+livekit-plugins-ai-coustics>=0.3.0
+
+# Token server
+fastapi==0.115.0
+uvicorn==0.32.0
+python-dotenv==1.0.1
+
+# Pydantic (FastAPI dependency)
+pydantic==2.9.2
